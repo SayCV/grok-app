@@ -5,6 +5,11 @@
     <string name="scan_hint">将镜头对准桌面端「设置 → 远程控制 → 手机镜像」面板上的二维码</string>
     <string name="scan_permission_rationale">扫码配对需要相机权限</string>
     <string name="scan_grant">授权相机</string>
+    <string name="scan_close">关闭</string>
+    <string name="scan_no_camera">这台设备没有可用的后置摄像头，请改用「手动输入地址」配对。</string>
+    <string name="scan_camera_failed">相机启动失败：%1$s\n可改用「手动输入地址」配对。</string>
+    <string name="scan_open_settings">去设置里授权</string>
+    <string name="scan_launch_failed">无法打开扫码页：%1$s</string>
     <string name="pair_ok">配对成功，正在连接…</string>
     <string name="pair_bad_qr">二维码内容无效（需要桌面端手机镜像地址）</string>
     <string name="pair_saved">已保存配对信息</string>
@@ -20,5 +25,6 @@
     <string name="status_connected">已连接到主机</string>
     <string name="status_unreachable">无法连接主机（请确认桌面端已开机、手机与桌面端在同一 Wi-Fi，或隧道地址有效）</string>
     <string name="deep_link_repaired">已通过链接更新配对</string>
+    <string name="mic_denied">未获得麦克风权限，语音输入不可用</string>
     <string name="error_generic">出错了：%1$s</string>
 </resources>

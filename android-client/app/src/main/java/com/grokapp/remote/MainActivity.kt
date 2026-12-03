@@ -83,6 +83,16 @@ class MainActivity : AppCompatActivity() {
         if (webview.canGoBack()) webview.goBack() else super.onBackPressed()
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // 麦克风授权结果交给 WebViewSetup 回填给 WebView 的 getUserMedia 请求
+        WebViewSetup.onRequestPermissionsResult(this, requestCode, grantResults)
+    }
+
     override fun onDestroy() {
         executor.shutdownNow()
         super.onDestroy()
