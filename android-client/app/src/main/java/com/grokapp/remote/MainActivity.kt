@@ -53,6 +53,9 @@ class MainActivity : AppCompatActivity() {
         hostSection = findViewById(R.id.host_section)
         hostTitle = findViewById(R.id.host_title)
         hostBox = findViewById(R.id.host_box)
+        // 界面上直接显示版本，装错旧包一眼就能看出来
+        findViewById<TextView>(R.id.version_text).text =
+            getString(R.string.home_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
 
         WebViewSetup.apply(this)
         WebViewSetup.wireChromeClient(this)

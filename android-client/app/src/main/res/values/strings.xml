@@ -29,6 +29,7 @@
     <string name="host_rename">重命名电脑</string>
     <string name="host_rename_hint">例如：家里台式机</string>
     <string name="hint_back_to_hosts">按手机返回键可打开电脑列表，切换或添加另一台电脑</string>
+    <string name="home_version">版本 %1$s（build %2$d）</string>
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
     <string name="status_checking">正在检查主机…</string>
