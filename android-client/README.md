@@ -17,6 +17,20 @@
 
 也支持深链配对：`grokapp://pair?url=<urlencoded mirror url>`。
 
+## 多台电脑
+
+一个手机可以保存多台桌面端（家里台式机、公司笔记本各一台很常见）：
+
+- 每扫一次码 / 每填一次地址，就在列表里**新增一条**，不会覆盖已有的电脑。
+- 配对页「已保存的电脑」列表：**点击切换**、**长按重命名**（如「公司笔记本」）、右侧「移除」。
+- 镜像页**按手机返回键**打开电脑列表（不占顶栏、不加悬浮按钮）；在列表页再按返回键退出。
+  列表里点当前电脑可原样返回镜像（不会重新加载）。首次连上会提示一次这个操作。
+- 当前那台不可达时（关机、隧道过期、换网络），启动或点「重新连接」会**依次探测其他电脑**，
+  能连上就自动切过去并提示「已切换到 xxx」；全都连不上才停在列表页。
+- 电脑名默认按地址推导：局域网显示 `192.168.10.230:51063`，隧道显示 trycloudflare 子域名。
+- 重新扫同一台电脑的码只会更新它的 token，**不会清掉你起的名字**。
+- 1.0.1 及更早版本只存一台，升级后原有配对会自动迁到列表第一项。
+
 ### 公网访问（手机不在同一 Wi-Fi 时）
 
 APK 配对页提供「手动输入镜像地址」，配合以下任一方案：
@@ -47,7 +61,8 @@ APK 配对页提供「手动输入镜像地址」，配合以下任一方案：
 - JDK 17（`scoop install temurin17-jdk`）
 - Android SDK：platforms;android-35、build-tools;35.0.0（`scoop install android-clt`
   后用 `sdkmanager` 安装）
-- Gradle 8.7（`scoop install gradle`，或用 wrapper）
+- Gradle 9.8.2 + AGP 9.5.0（AGP 8.x 依赖的内部 API 在 Gradle 9.6 被移除，不要降级混搭；
+  AGP 9 也不再需要 `org.jetbrains.kotlin.android` 插件）
 
 ### 命令
 
@@ -100,7 +115,8 @@ android-client/
 │   ├── MainActivity.kt      # 主界面：配对面板 ↔ 全屏 WebView 切换
 │   ├── WebViewSetup.kt      # WebView 设置 + 导航守卫 + 权限授予（麦克风）
 │   ├── Connector.kt         # 探活 + 连接动作
-│   ├── Pairing.kt           # 二维码/深链解析 + 配对持久化 + /api/health 探活
+│   ├── Pairing.kt           # 二维码/深链解析 + 多电脑配对列表持久化 + /api/health 探活
+│   ├── HostList.kt          # 「已保存的电脑」列表（点击切换 / 长按重命名 / 移除）
 │   ├── DeepLinks.kt         # grokapp://pair?url=... 深链
 │   ├── ScannerActivity.kt   # CameraX + ML Kit 本地扫码
 │   ├── ScannerLauncher.kt

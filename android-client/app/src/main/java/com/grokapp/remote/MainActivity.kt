@@ -20,10 +20,16 @@ class MainActivity : AppCompatActivity() {
     lateinit var manualInput: android.widget.EditText
     lateinit var manualBtn: Button
     lateinit var reconnectBtn: Button
-    lateinit var disconnectBtn: Button
+    lateinit var removeBtn: Button
+    lateinit var hostSection: View
+    lateinit var hostTitle: TextView
+    lateinit var hostBox: android.widget.LinearLayout
 
     val executor = Executors.newSingleThreadExecutor()
     var currentBase: String? = null
+
+    /** WebView 里当前已加载的地址（同一台切回来就不重新加载）。 */
+    var loadedBase: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,12 +49,18 @@ class MainActivity : AppCompatActivity() {
         manualInput = findViewById(R.id.url_input)
         manualBtn = findViewById(R.id.btn_manual)
         reconnectBtn = findViewById(R.id.btn_reconnect)
-        disconnectBtn = findViewById(R.id.btn_disconnect)
+        removeBtn = findViewById(R.id.btn_remove)
+        hostSection = findViewById(R.id.host_section)
+        hostTitle = findViewById(R.id.host_title)
+        hostBox = findViewById(R.id.host_box)
 
         WebViewSetup.apply(this)
         WebViewSetup.wireChromeClient(this)
 
-        scanBtn.setOnClickListener { ScannerLauncher.open(this) }
+        scanBtn.setOnClickListener {
+            awaitPairResult = true
+            ScannerLauncher.open(this)
+        }
         manualBtn.setOnClickListener {
             val raw = manualInput.text.toString().trim()
             val info = Pairing.parseMirrorUrl(raw)
@@ -60,9 +72,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         reconnectBtn.setOnClickListener { Connector.refresh(this) }
-        disconnectBtn.setOnClickListener {
-            Pairing.clear(this)
-            Ui.showPairingPane(this)
+        removeBtn.setOnClickListener {
+            val cur = Pairing.load(this)
+            if (cur == null) {
+                Ui.showPairingPane(this)
+            } else {
+                Pairing.remove(this, cur.baseUrl)
+                Ui.toast(this, getString(R.string.host_removed, Pairing.nameOf(cur)))
+                currentBase = null
+                Ui.showPairingPane(this)
+            }
         }
 
         Connector.refresh(this)
@@ -76,7 +95,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 扫码页返回后，若产生新配对则接管界面（首次进入由 onCreate 的 refresh 驱动）
+        // 扫码页回来：可能刚添加了一台新电脑，直接连过去
+        if (awaitPairResult) {
+            awaitPairResult = false
+            Connector.refresh(this)
+            return
+        }
+        // 首次进入由 onCreate 的 refresh 驱动
         if (firstResumeDone) {
             if (currentBase == null) Connector.refresh(this)
         } else {
@@ -84,10 +109,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** 是否刚从扫码页返回（返回后需要重新判定该连哪台电脑）。 */
+    private var awaitPairResult = false
+
     private var firstResumeDone = false
 
     override fun onBackPressed() {
-        if (webview.canGoBack()) webview.goBack() else super.onBackPressed()
+        // 不占用顶栏：镜像页按返回键打开电脑列表；SPA 内部可后退时先退回上一页
+        if (webview.visibility == View.VISIBLE) {
+            if (webview.canGoBack()) webview.goBack() else Ui.openHosts(this)
+            return
+        }
+        // 列表页再按返回键才退出应用
+        super.onBackPressed()
     }
 
     override fun onRequestPermissionsResult(

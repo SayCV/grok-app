@@ -1,10 +1,12 @@
 package com.grokapp.remote
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.Executors
 
 /**
  * 手机镜像配对：解析桌面端二维码 / 深链里的镜像 URL，并持久化到私有存储。
@@ -12,6 +14,8 @@ import java.util.concurrent.Executors
  * URL 形态（来自 src-tauri/src/mirror/lan.rs::mirror_path_url）:
  *   http://<lan-ip>:<port>/t/<token>/
  *   https://<random>.trycloudflare.com/t/<token>/   (公网隧道)
+ *
+ * 支持多台电脑：hosts 是列表，active_url 指向当前使用的那台。
  */
 object Pairing {
 
@@ -20,12 +24,25 @@ object Pairing {
         val token: String,
         val isTunnel: Boolean,
         val savedAt: Long,
+        val label: String = "", // 用户重命名，空则按地址推导
     )
 
     private const val PREFS = "mirror_pairing"
-    private const val KEY_BASE_URL = "base_url"
-    private const val KEY_TOKEN = "token"
-    private const val KEY_SAVED_AT = "saved_at"
+    private const val KEY_HOSTS = "hosts"
+    private const val KEY_ACTIVE = "active_url"
+
+    private const val K_URL = "url"
+    private const val K_TOKEN = "token"
+    private const val K_SAVED_AT = "saved_at"
+    private const val K_LABEL = "label"
+
+    // 1.0.x 只存一台，这些键仅用于迁移
+    private const val LEGACY_BASE_URL = "base_url"
+    private const val LEGACY_TOKEN = "token"
+    private const val LEGACY_SAVED_AT = "saved_at"
+
+    private fun prefs(c: Context): SharedPreferences =
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** 从二维码文本 / 深链中提取配对信息；无效返回 null。 */
     fun parse(raw: String): PairingInfo? {
@@ -65,9 +82,8 @@ object Pairing {
         val token = m.groupValues[1]
         if (token.isEmpty()) return null
         val prefixEnd = path.indexOf(token) + token.length
-        val base = text.substringBefore(path).let { prefix ->
-            scheme + "://" + uri.host + (if (uri.port != -1) ":${uri.port}" else "") + path.substring(0, prefixEnd)
-        }
+        val base = scheme + "://" + uri.host + (if (uri.port != -1) ":${uri.port}" else "") +
+            path.substring(0, prefixEnd)
         val baseWithSlash = if (base.endsWith("/")) base else "$base/"
         return PairingInfo(
             baseUrl = baseWithSlash,
@@ -77,23 +93,149 @@ object Pairing {
         )
     }
 
-    fun save(context: Context, info: PairingInfo) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_BASE_URL, info.baseUrl)
-            .putString(KEY_TOKEN, info.token)
-            .putLong(KEY_SAVED_AT, info.savedAt)
-        .apply()
+    /** 无自定义名称时按地址推导：局域网显示 ip:port，隧道显示子域名。 */
+    fun defaultLabel(baseUrl: String): String {
+        val uri = try {
+            Uri.parse(baseUrl)
+        } catch (_: Exception) {
+            null
+        } ?: return baseUrl
+        val host = uri.host ?: return baseUrl
+        return when {
+            host.endsWith(".trycloudflare.com") -> host.removeSuffix(".trycloudflare.com")
+            uri.port != -1 -> "$host:${uri.port}"
+            else -> host
+        }
     }
 
+    /** 列表里显示的电脑名。 */
+    fun nameOf(info: PairingInfo): String =
+        info.label.ifBlank { defaultLabel(info.baseUrl) }
+
+    fun loadAll(context: Context): List<PairingInfo> {
+        val p = prefs(context)
+        migrateLegacy(p)
+        return readHosts(p)
+    }
+
+    /** 当前电脑；没有显式 active 时退回列表第一台。 */
     fun load(context: Context): PairingInfo? {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val base = p.getString(KEY_BASE_URL, null) ?: return null
-        val token = p.getString(KEY_TOKEN, null) ?: return null
-        return PairingInfo(base, token, base.contains("trycloudflare.com"), p.getLong(KEY_SAVED_AT, 0L))
+        val p = prefs(context)
+        migrateLegacy(p)
+        val hosts = readHosts(p)
+        if (hosts.isEmpty()) return null
+        val active = p.getString(KEY_ACTIVE, null)
+        return hosts.firstOrNull { it.baseUrl == active } ?: hosts.first()
+    }
+
+    /** 保存（同地址覆盖已有项）并设为当前电脑。 */
+    fun save(context: Context, info: PairingInfo) {
+        val p = prefs(context)
+        migrateLegacy(p)
+        val hosts = readHosts(p).toMutableList()
+        val idx = hosts.indexOfFirst { it.baseUrl == info.baseUrl }
+        // 重新扫码不应冲掉用户给这台电脑起的名字
+        val entry = if (idx >= 0) info.copy(label = hosts[idx].label) else info
+        if (idx >= 0) hosts[idx] = entry else hosts.add(entry)
+        writeHosts(p, hosts)
+        p.edit().putString(KEY_ACTIVE, entry.baseUrl).apply()
+    }
+
+    fun setActive(context: Context, baseUrl: String) {
+        prefs(context).edit().putString(KEY_ACTIVE, baseUrl).apply()
+    }
+
+    fun rename(context: Context, baseUrl: String, label: String) {
+        val p = prefs(context)
+        val hosts = readHosts(p).toMutableList()
+        val idx = hosts.indexOfFirst { it.baseUrl == baseUrl }
+        if (idx < 0) return
+        hosts[idx] = hosts[idx].copy(label = label.trim())
+        writeHosts(p, hosts)
+    }
+
+    /** 移除一台；移掉的若是当前电脑，自动切到剩下的第一台。 */
+    fun remove(context: Context, baseUrl: String) {
+        val p = prefs(context)
+        val hosts = readHosts(p).toMutableList()
+        val removed = hosts.removeAll { it.baseUrl == baseUrl }
+        if (!removed) return
+        writeHosts(p, hosts)
+        if (p.getString(KEY_ACTIVE, null) == baseUrl) {
+            val next = hosts.firstOrNull()?.baseUrl
+            if (next == null) p.edit().remove(KEY_ACTIVE).apply()
+            else p.edit().putString(KEY_ACTIVE, next).apply()
+        }
     }
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        prefs(context).edit().clear().apply()
+    }
+
+    private fun readHosts(p: SharedPreferences): List<PairingInfo> {
+        val raw = p.getString(KEY_HOSTS, null) ?: return emptyList()
+        val arr = try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val out = ArrayList<PairingInfo>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val url = o.optString(K_URL, "")
+            val token = o.optString(K_TOKEN, "")
+            if (url.isEmpty() || token.isEmpty()) continue
+            out.add(
+                PairingInfo(
+                    baseUrl = url,
+                    token = token,
+                    isTunnel = url.contains("trycloudflare.com"),
+                    savedAt = o.optLong(K_SAVED_AT, 0L),
+                    label = o.optString(K_LABEL, ""),
+                )
+            )
+        }
+        return out
+    }
+
+    private fun writeHosts(p: SharedPreferences, hosts: List<PairingInfo>) {
+        val arr = JSONArray()
+        hosts.forEach { h ->
+            arr.put(
+                JSONObject()
+                    .put(K_URL, h.baseUrl)
+                    .put(K_TOKEN, h.token)
+                    .put(K_SAVED_AT, h.savedAt)
+                    .put(K_LABEL, h.label)
+            )
+        }
+        p.edit().putString(KEY_HOSTS, arr.toString()).apply()
+    }
+
+    /** 1.0.x 的单条配对（base_url/token/saved_at）升格为列表第一条。 */
+    private fun migrateLegacy(p: SharedPreferences) {
+        val legacyUrl = p.getString(LEGACY_BASE_URL, null) ?: return
+        val legacyToken = p.getString(LEGACY_TOKEN, null) ?: return
+        val hosts = readHosts(p).toMutableList()
+        if (hosts.none { it.baseUrl == legacyUrl }) {
+            hosts.add(
+                PairingInfo(
+                    baseUrl = legacyUrl,
+                    token = legacyToken,
+                    isTunnel = legacyUrl.contains("trycloudflare.com"),
+                    savedAt = p.getLong(LEGACY_SAVED_AT, 0L),
+                )
+            )
+            writeHosts(p, hosts)
+            if (p.getString(KEY_ACTIVE, null) == null) {
+                p.edit().putString(KEY_ACTIVE, legacyUrl).apply()
+            }
+        }
+        p.edit()
+            .remove(LEGACY_BASE_URL)
+            .remove(LEGACY_TOKEN)
+            .remove(LEGACY_SAVED_AT)
+            .apply()
     }
 
     /** GET <base>api/health，成功返回 true。桌面端实现见 src-tauri/src/mirror/http.rs::health_handler。 */

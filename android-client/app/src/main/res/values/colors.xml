@@ -7,5 +7,6 @@
     <color name="brand_bg">#F8FAFC</color>
     <color name="brand_fg">#0F172A</color>
     <color name="brand_muted">#64748B</color>
+    <color name="brand_divider">#E2E8F0</color>
     <color name="scan_frame">#0F766E</color>
 </resources>
