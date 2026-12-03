@@ -139,6 +139,21 @@
   }
 
   /*
+   * Desktop keeps the composer in flow (chat.part1.css: "composer — in flow
+   * below the chat scrollport"), so the scrollport ends above it and no
+   * clearance is needed. Here it is promoted to an absolute overlay, so the
+   * scrollport now runs to the stage bottom and the tail of the transcript
+   * renders *behind* the card. Reserve exactly the occluded height:
+   * useComposerEndPad measures stack.top vs stage.bottom into
+   * --composer-float-pad (set inline on .main__stage).
+   * Welcome sessions stay at height 0 via the :has() rule in settings.part5.css
+   * (higher specificity), since that composer is centred, not bottom-docked.
+   */
+  .app-shell--phone .lobe-chat__end-pad {
+    height: calc(var(--composer-float-pad, 120px) + 12px);
+  }
+
+  /*
    * Empty state: SuperGrok centred in free space above the pinned composer.
    * Do NOT position the mark with top/bottom + --composer-float-pad: on welcome
    * the wrap fills the stage so ResizeObserver sets that var to ~full height,
