@@ -72,17 +72,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         reconnectBtn.setOnClickListener { Connector.refresh(this) }
-        removeBtn.setOnClickListener {
-            val cur = Pairing.load(this)
-            if (cur == null) {
-                Ui.showPairingPane(this)
-            } else {
-                Pairing.remove(this, cur.baseUrl)
-                Ui.toast(this, getString(R.string.host_removed, Pairing.nameOf(cur)))
-                currentBase = null
-                Ui.showPairingPane(this)
-            }
-        }
+        // 只断开，不删配对；真正删除放在列表每行的「移除」上，避免误触丢数据
+        removeBtn.setOnClickListener { Ui.showPairingPane(this) }
 
         Connector.refresh(this)
         DeepLinks.handle(this, intent)

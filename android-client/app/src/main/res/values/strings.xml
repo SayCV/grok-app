@@ -20,7 +20,7 @@
     <string name="url_input_hint">https://host/t/token/ 或 http://192.168.x.x:port/t/token/</string>
     <string name="home_manual_connect">连接该地址</string>
     <string name="home_reconnect">重新连接</string>
-    <string name="home_remove_current">移除当前电脑</string>
+    <string name="home_remove_current">断开连接（保留电脑列表）</string>
     <string name="hosts_title">已保存的电脑（%1$d）</string>
     <string name="host_tip">点击切换电脑，长按可重命名</string>
     <string name="host_remove">移除</string>

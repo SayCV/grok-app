@@ -139,10 +139,14 @@ object Pairing {
         if (idx >= 0) hosts[idx] = entry else hosts.add(entry)
         writeHosts(p, hosts)
         p.edit().putString(KEY_ACTIVE, entry.baseUrl).apply()
+        // 旧版键始终同步保留：即便新格式读不出来，重装/回退也不会丢配对
+        writeLegacy(p, entry)
     }
 
     fun setActive(context: Context, baseUrl: String) {
-        prefs(context).edit().putString(KEY_ACTIVE, baseUrl).apply()
+        val p = prefs(context)
+        p.edit().putString(KEY_ACTIVE, baseUrl).apply()
+        readHosts(p).firstOrNull { it.baseUrl == baseUrl }?.let { writeLegacy(p, it) }
     }
 
     fun rename(context: Context, baseUrl: String, label: String) {
@@ -163,8 +167,18 @@ object Pairing {
         writeHosts(p, hosts)
         if (p.getString(KEY_ACTIVE, null) == baseUrl) {
             val next = hosts.firstOrNull()?.baseUrl
-            if (next == null) p.edit().remove(KEY_ACTIVE).apply()
-            else p.edit().putString(KEY_ACTIVE, next).apply()
+            if (next == null) {
+                p.edit().remove(KEY_ACTIVE).apply()
+                // 用户主动删掉最后一台，才清掉旧版备份
+                p.edit()
+                    .remove(LEGACY_BASE_URL)
+                    .remove(LEGACY_TOKEN)
+                    .remove(LEGACY_SAVED_AT)
+                    .apply()
+            } else {
+                p.edit().putString(KEY_ACTIVE, next).apply()
+                readHosts(p).firstOrNull { it.baseUrl == next }?.let { writeLegacy(p, it) }
+            }
         }
     }
 
@@ -231,10 +245,15 @@ object Pairing {
                 p.edit().putString(KEY_ACTIVE, legacyUrl).apply()
             }
         }
+        // 关键：迁移不删旧键。旧键是兜底备份，删了就再也没法从 1.0.x 格式恢复。
+    }
+
+    /** 旧版单条格式始终保留一份（当前电脑）。 */
+    private fun writeLegacy(p: SharedPreferences, info: PairingInfo) {
         p.edit()
-            .remove(LEGACY_BASE_URL)
-            .remove(LEGACY_TOKEN)
-            .remove(LEGACY_SAVED_AT)
+            .putString(LEGACY_BASE_URL, info.baseUrl)
+            .putString(LEGACY_TOKEN, info.token)
+            .putLong(LEGACY_SAVED_AT, info.savedAt)
             .apply()
     }
 
