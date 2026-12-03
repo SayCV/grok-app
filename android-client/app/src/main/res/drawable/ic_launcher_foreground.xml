@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 手机轮廓 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,30 L64,30 A4,4 0 0 1 68,34 L68,74 A4,4 0 0 1 64,78 L44,78 A4,4 0 0 1 40,74 L40,34 A4,4 0 0 1 44,30 Z M46,34 A1.5,1.5 0 0 0 44.5,35.5 L44.5,70 L63.5,70 L63.5,35.5 A1.5,1.5 0 0 0 62,34 Z" />
+    <!-- 信号弧线 -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M74,42 A16,16 0 0 1 74,66" />
+    <path
+        android:strokeColor="#CCFBF1"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M79,37 A23,23 0 0 1 79,71" />
+</vector>
