@@ -40,6 +40,12 @@ object WebViewSetup {
                 val base = activity.currentBase ?: return true
                 return !(url.startsWith(base) || url.startsWith("data:") || url.startsWith("blob:"))
             }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                // 每次文档加载后补一次布局修正（SPA 路由切换不会丢，样式挂在 <head> 上）
+                view?.let { injectPhoneLayoutFix(it) }
+            }
         }
         activity.webview.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(msg: android.webkit.ConsoleMessage): Boolean {
@@ -73,6 +79,29 @@ object WebViewSetup {
                 }
             }
         }
+    }
+
+    /**
+     * 手机布局的输入框是绝对定位覆盖层，聊天滚动区没有为它留出高度，导致最后几条
+     * 消息被压到输入框后面。桌面端已修（src/styles/phone.part1.css），这里对尚未
+     * 升级的桌面端做同样的兼容：用已测量好的 --composer-float-pad 补到滚动末尾。
+     *
+     * 注入是幂等的（按 id 去重），且只在手机外壳（.app-shell--phone）下生效。
+     */
+    private fun injectPhoneLayoutFix(view: WebView) {
+        val css = """
+            .app-shell--phone .lobe-chat__end-pad{height:calc(var(--composer-float-pad,120px) + 12px)}
+        """.trimIndent()
+        val js = """
+            (function(){
+              if (document.getElementById('grok-mirror-endpad-fix')) return;
+              var st = document.createElement('style');
+              st.id = 'grok-mirror-endpad-fix';
+              st.textContent = ${org.json.JSONObject.quote(css)};
+              (document.head || document.documentElement).appendChild(st);
+            })();
+        """.trimIndent()
+        view.evaluateJavascript(js, null)
     }
 
     /** 返回 true 表示该 requestCode 已由本模块处理。 */
