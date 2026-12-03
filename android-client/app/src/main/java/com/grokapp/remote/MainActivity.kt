@@ -29,6 +29,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // 允许 chrome://inspect 远程调试这个 WebView（仅 debuggable 包生效）
+        val debuggable =
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (debuggable) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
+
         webview = findViewById(R.id.webview)
         pairingPane = findViewById(R.id.pairing_pane)
         statusText = findViewById(R.id.status_text)

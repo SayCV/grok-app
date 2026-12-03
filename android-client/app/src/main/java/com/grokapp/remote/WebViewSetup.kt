@@ -42,6 +42,15 @@ object WebViewSetup {
             }
         }
         activity.webview.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(msg: android.webkit.ConsoleMessage): Boolean {
+                // 镜像 SPA 若在 WebView 里卡住，控制台是唯一线索
+                android.util.Log.i(
+                    "GrokMirror",
+                    "[${msg.messageLevel()}] ${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})",
+                )
+                return true
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 activity.runOnUiThread {
                     val wantsAudio =
