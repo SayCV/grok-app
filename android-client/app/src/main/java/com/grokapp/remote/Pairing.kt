@@ -93,19 +93,14 @@ object Pairing {
         )
     }
 
-    /** 无自定义名称时按地址推导：局域网显示 ip:port，隧道显示子域名。 */
+    /** 无自定义名称时直接用 URL 里的完整主机名（host name），不截短、不带端口。 */
     fun defaultLabel(baseUrl: String): String {
         val uri = try {
             Uri.parse(baseUrl)
         } catch (_: Exception) {
             null
         } ?: return baseUrl
-        val host = uri.host ?: return baseUrl
-        return when {
-            host.endsWith(".trycloudflare.com") -> host.removeSuffix(".trycloudflare.com")
-            uri.port != -1 -> "$host:${uri.port}"
-            else -> host
-        }
+        return uri.host?.takeIf { it.isNotBlank() } ?: baseUrl
     }
 
     /** 列表里显示的电脑名。 */
